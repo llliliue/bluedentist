@@ -1,0 +1,47 @@
+name: Build draft
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-37.0" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - run: gradle -p android assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlueDentist-Android-debug
+          path: android/build/outputs/apk/debug/*.apk
+  apple:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - working-directory: apple
+        run: |
+          xcodegen generate
+          xcodebuild -project BlueDentist.xcodeproj -scheme BlueDentistPhone -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project BlueDentist.xcodeproj -scheme BlueDentistMac -configuration Debug -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          ditto -c -k --keepParent build/Build/Products/Debug/BlueDentistMac.app BlueDentistMac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BlueDentist-macOS-unsigned
+          path: apple/BlueDentistMac.zip
+  coordination:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s desktop
+
